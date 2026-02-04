@@ -1,19 +1,11 @@
 import 'dart:math';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
-import 'package:extended_image/src/image/raw_image.dart';
-import 'package:extended_image/src/utils.dart';
-import 'package:extended_image_library/extended_image_library.dart';
+import 'package:extended_image/extended_image.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/widgets.dart';
-import 'package:vector_math/vector_math_64.dart';
-import '../extended_image.dart';
+import 'package:vector_math/vector_math_64.dart' hide Colors;
 import 'crop_layer.dart';
-import 'edit_action_details.dart';
-import 'editor_config.dart';
-import 'editor_utils.dart';
 
 part 'image_editor_controller.dart';
 
@@ -26,10 +18,6 @@ class ExtendedImageEditor extends StatefulWidget {
     : assert(
         extendedImageState.imageWidget.fit == BoxFit.contain,
         'Make sure the image is all painted to crop,the fit of image must be BoxFit.contain',
-      ),
-      assert(
-        extendedImageState.imageWidget.image is ExtendedImageProvider,
-        'Make sure the image provider is ExtendedImageProvider, we will get raw image data from it',
       ),
       super(key: key);
   final ExtendedImageState extendedImageState;
@@ -111,8 +99,7 @@ class ExtendedImageEditorState extends State<ExtendedImageEditor>
 
   void _initGestureConfig([ExtendedImageEditor? oldWidget]) {
     if (oldWidget != null &&
-        widget.extendedImageState.extendedImageInfo !=
-            oldWidget.extendedImageState.extendedImageInfo) {
+        widget.extendedImageState.size != oldWidget.extendedImageState.size) {
       // reset
       _editActionDetails = null;
     }
@@ -144,11 +131,11 @@ class ExtendedImageEditorState extends State<ExtendedImageEditor>
           ..preTotalScale = 1.0
           ..cropRectPadding = _editorConfig!.cropRectPadding;
 
-    if (widget.extendedImageState.extendedImageInfo?.image != null) {
-      _editActionDetails!.originalAspectRatio =
-          widget.extendedImageState.extendedImageInfo!.image.width /
-          widget.extendedImageState.extendedImageInfo!.image.height;
-    }
+    _editActionDetails!.originalAspectRatio =
+        widget.extendedImageState.size.isEmpty
+            ? null
+            : widget.extendedImageState.size.width /
+                widget.extendedImageState.size.height;
 
     if (_editActionDetails!.cropRect == null) {
       _editActionDetails!.cropAspectRatio = _editorConfig!.cropAspectRatio;
@@ -188,10 +175,9 @@ class ExtendedImageEditorState extends State<ExtendedImageEditor>
     assert(_editActionDetails != null && _editorConfig != null);
     final ExtendedImage extendedImage = widget.extendedImageState.imageWidget;
     final Widget image = ExtendedRawImage(
-      image: widget.extendedImageState.extendedImageInfo?.image,
+      child: widget.extendedImageState.child,
       width: extendedImage.width,
       height: extendedImage.height,
-      scale: widget.extendedImageState.extendedImageInfo?.scale ?? 1.0,
       color: extendedImage.color,
       colorBlendMode: extendedImage.colorBlendMode,
       fit: extendedImage.fit,
@@ -221,6 +207,7 @@ class ExtendedImageEditorState extends State<ExtendedImageEditor>
       child: IgnorePointer(
         ignoring: _animationController.isAnimating,
         child: Stack(
+          clipBehavior: Clip.none,
           children: <Widget>[
             Positioned.fill(child: image),
             Positioned.fill(
@@ -294,15 +281,11 @@ class ExtendedImageEditorState extends State<ExtendedImageEditor>
       final Alignment resolvedAlignment = alignment.resolve(textDirection);
       final Rect destinationRect = getDestinationRect(
         rect: layoutRect,
-        inputSize: Size(
-          widget.extendedImageState.extendedImageInfo!.image.width.toDouble(),
-          widget.extendedImageState.extendedImageInfo!.image.height.toDouble(),
-        ),
+        inputSize: widget.extendedImageState.size,
         flipHorizontally: false,
         fit: widget.extendedImageState.imageWidget.fit,
         centerSlice: widget.extendedImageState.imageWidget.centerSlice,
         alignment: resolvedAlignment,
-        scale: widget.extendedImageState.extendedImageInfo!.scale,
       );
 
       Rect cropRect = _initCropRect(destinationRect);
@@ -449,8 +432,7 @@ class ExtendedImageEditorState extends State<ExtendedImageEditor>
 
   @override
   Rect? getCropRect() {
-    if (widget.extendedImageState.extendedImageInfo?.image == null ||
-        _editActionDetails == null) {
+    if (_editActionDetails == null) {
       return null;
     }
 
@@ -470,11 +452,8 @@ class ExtendedImageEditorState extends State<ExtendedImageEditor>
 
     imageScreenRect = imageScreenRect.shift(-imageScreenRect.topLeft);
 
-    final ui.Image image = widget.extendedImageState.extendedImageInfo!.image;
-
     // rotate Physical rect
-    Rect physicalimageRect =
-        Offset.zero & Size(image.width.toDouble(), image.height.toDouble());
+    Rect physicalimageRect = Offset.zero & widget.extendedImageState.size;
 
     final Path physicalimagePath = _editActionDetails!.getImagePath(
       rect: physicalimageRect,
@@ -491,20 +470,6 @@ class ExtendedImageEditorState extends State<ExtendedImageEditor>
       cropScreen.height * ratioY,
     );
     return cropImageRect;
-  }
-
-  ui.Image? get image => widget.extendedImageState.extendedImageInfo?.image;
-
-  Uint8List get rawImageData {
-    assert(
-      widget.extendedImageState.imageWidget.image is ExtendedImageProvider,
-    );
-
-    final ExtendedImageProvider<dynamic> extendedImageProvider =
-        widget.extendedImageState.imageWidget.image
-            // ignore: always_specify_types
-            as ExtendedImageProvider<dynamic>;
-    return extendedImageProvider.rawImageData;
   }
 
   EditActionDetails? get editAction => _editActionDetails;

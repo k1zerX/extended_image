@@ -13,14 +13,13 @@ import 'package:flutter/material.dart';
 /// various fields on this class in more detail.
 ///
 /// This widget is rarely used directly. Instead, consider using [Image].
-class ExtendedRawImage extends LeafRenderObjectWidget {
+class ExtendedRawImage extends SingleChildRenderObjectWidget {
   /// Creates a widget that displays an image.
   ///
   /// The [scale], [alignment], [repeat], [matchTextDirection] and [filterQuality] arguments must
   /// not be null.
   const ExtendedRawImage({
     Key? key,
-    this.image,
     this.width,
     this.height,
     this.scale = 1.0,
@@ -42,7 +41,8 @@ class ExtendedRawImage extends LeafRenderObjectWidget {
     this.isAntiAlias = false,
     this.debugImageLabel,
     this.layoutInsets = EdgeInsets.zero,
-  }) : super(key: key);
+    Widget? child,
+  }) : super(key: key, child: child);
 
   /// details about edit
   final EditActionDetails? editActionDetails;
@@ -55,9 +55,6 @@ class ExtendedRawImage extends LeafRenderObjectWidget {
 
   ///you can paint anything if you want after paint image.
   final AfterPaintImage? afterPaintImage;
-
-  /// The image to display.
-  final ui.Image? image;
 
   /// A string identifying the source of the image.
   final String? debugImageLabel;
@@ -198,13 +195,7 @@ class ExtendedRawImage extends LeafRenderObjectWidget {
       (!matchTextDirection && alignment is Alignment) ||
           debugCheckHasDirectionality(context),
     );
-    assert(
-      image?.debugGetOpenHandleStackTraces()?.isNotEmpty ?? true,
-      'Creator of a RawImage disposed of the image when the RawImage still '
-      'needed it.',
-    );
     return ExtendedRenderImage(
-      image: image?.clone(),
       debugImageLabel: debugImageLabel,
       width: width,
       height: height,
@@ -230,6 +221,7 @@ class ExtendedRawImage extends LeafRenderObjectWidget {
       gestureDetails: gestureDetails,
       editActionDetails: editActionDetails,
       layoutInsets: layoutInsets,
+      devicePixelRatio: MediaQuery.of(context).devicePixelRatio,
     );
   }
 
@@ -238,13 +230,7 @@ class ExtendedRawImage extends LeafRenderObjectWidget {
     BuildContext context,
     ExtendedRenderImage renderObject,
   ) {
-    assert(
-      image?.debugGetOpenHandleStackTraces()?.isNotEmpty ?? true,
-      'Creator of a RawImage disposed of the image when the RawImage still '
-      'needed it.',
-    );
     renderObject
-      ..image = image?.clone()
       ..debugImageLabel = debugImageLabel
       ..width = width
       ..height = height
@@ -269,19 +255,13 @@ class ExtendedRawImage extends LeafRenderObjectWidget {
       ..beforePaintImage = beforePaintImage
       ..sourceRect = sourceRect
       ..gestureDetails = gestureDetails
-      ..editActionDetails = editActionDetails;
-  }
-
-  @override
-  void didUnmountRenderObject(ExtendedRenderImage renderObject) {
-    // Have the render object dispose its image handle.
-    renderObject.image = null;
+      ..editActionDetails = editActionDetails
+      ..devicePixelRatio = MediaQuery.of(context).devicePixelRatio;
   }
 
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
-    properties.add(DiagnosticsProperty<ui.Image>('image', image));
     properties.add(DoubleProperty('width', width, defaultValue: null));
     properties.add(DoubleProperty('height', height, defaultValue: null));
     properties.add(DoubleProperty('scale', scale, defaultValue: 1.0));

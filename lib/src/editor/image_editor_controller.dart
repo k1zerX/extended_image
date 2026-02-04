@@ -10,6 +10,8 @@ class ImageEditorController extends ChangeNotifier
   ExtendedImageEditorState? _state;
   ExtendedImageEditorState? get state => _state;
 
+  Size? get size => state?.widget.extendedImageState.size;
+
   /// Retrieves the current rotation angle of the image.
   /// Defaults to 0 if no rotation has been applied.
   double get rotateDegrees => _state?._editActionDetails?.rotateDegrees ?? 0;
@@ -26,6 +28,10 @@ class ImageEditorController extends ChangeNotifier
   /// Retrieves the details of the current edit action, which may include
   /// transformations like cropping, rotating, and scaling.
   EditActionDetails? get editActionDetails => _state?._editActionDetails;
+
+  void recalculateCropRect() {
+    _state?._recalculateCropRect();
+  }
 
   /// Flips the image horizontally. You can enable animation and adjust the
   /// animation duration.

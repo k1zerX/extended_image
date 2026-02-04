@@ -18,28 +18,20 @@ enum LoadState {
 }
 
 mixin ExtendedImageState {
-  void reLoadImage();
-  ImageInfo? get extendedImageInfo;
   LoadState get extendedImageLoadState;
 
   ///return widget which from LoadStateChanged function immediately
   late bool returnLoadStateChangedWidget;
 
-  ImageProvider get imageProvider;
-
   bool get invertColors;
-
-  Object? get imageStreamKey;
 
   ExtendedImage get imageWidget;
 
+  Widget get child;
+
+  Size get size;
+
   Widget get completedWidget;
-
-  ImageChunkEvent? get loadingProgress;
-
-  int? get frameNumber;
-
-  bool get wasSynchronouslyLoaded;
 
   ExtendedImageSlidePageState? get slidePageState;
 

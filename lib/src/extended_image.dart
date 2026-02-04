@@ -1,15 +1,11 @@
-import 'dart:async';
-
 import 'package:extended_image/src/border_painter.dart';
 import 'package:extended_image/src/gesture/gesture.dart';
 import 'package:extended_image/src/image/raw_image.dart';
 import 'package:extended_image/src/typedef.dart';
 import 'package:extended_image/src/utils.dart';
-import 'package:extended_image_library/extended_image_library.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide Image;
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 
 import 'editor/editor.dart';
@@ -21,7 +17,7 @@ import 'gesture/slide_page_handler.dart';
 class ExtendedImage extends StatefulWidget {
   ExtendedImage({
     Key? key,
-    required this.image,
+    required this.child,
     this.semanticLabel,
     this.excludeFromSemantics = false,
     this.width,
@@ -64,483 +60,6 @@ class ExtendedImage extends StatefulWidget {
                ? constraints?.tighten(width: width, height: height) ??
                    BoxConstraints.tightFor(width: width, height: height)
                : constraints,
-       super(key: key);
-
-  /// Creates a widget that displays an [ImageStream] obtained from an asset
-  /// bundle. The key for the image is given by the `name` argument.
-  ///
-  /// The `package` argument must be non-null when displaying an image from a
-  /// package and null otherwise. See the `Assets in packages` section for
-  /// details.
-  ///
-  /// If the `bundle` argument is omitted or null, then the
-  /// [DefaultAssetBundle] will be used.
-  ///
-  /// By default, the pixel-density-aware asset resolution will be attempted. In
-  /// addition:
-  ///
-  /// * If the `scale` argument is provided and is not null, then the exact
-  /// asset specified will be used. To display an image variant with a specific
-  /// density, the exact path must be provided (e.g. `images/2x/cat.png`).
-  ///
-  /// If [excludeFromSemantics] is true, then [semanticLabel] will be ignored.
-  //
-  //
-  // ///
-  // /// * If [width] and [height] are both specified, and [scale] is not, then
-  // ///   size-aware asset resolution will be attempted also, with the given
-  // ///   dimensions interpreted as logical pixels.
-  // ///
-  // /// * If the images have platform, locale, or directionality variants, the
-  // ///   current platform, locale, and directionality are taken into account
-  // ///   during asset resolution as well.
-  ///
-  /// The [name] and [repeat] arguments must not be null.
-  ///
-  /// Either the [width] and [height] arguments should be specified, or the
-  /// widget should be placed in a context that sets tight layout constraints.
-  /// Otherwise, the image dimensions will change as the image is loaded, which
-  /// will result in ugly layout changes.
-  ///
-  /// Use [filterQuality] to change the quality when scaling an image.
-  /// Use the [FilterQuality.low] quality setting to scale the image,
-  /// which corresponds to bilinear interpolation, rather than the default
-  /// [FilterQuality.none] which corresponds to nearest-neighbor.
-  ///
-  /// {@tool sample}
-  ///
-  /// Suppose that the project's `pubspec.yaml` file contains the following:
-  ///
-  /// ```yaml
-  /// flutter:
-  ///   assets:
-  ///     - images/cat.png
-  ///     - images/2x/cat.png
-  ///     - images/3.5x/cat.png
-  /// ```
-  /// {@end-tool}
-  ///
-  /// On a screen with a device pixel ratio of 2.0, the following widget would
-  /// render the `images/2x/cat.png` file:
-  ///
-  /// ```dart
-  /// Image.asset('images/cat.png')
-  /// ```
-  ///
-  /// This corresponds to the file that is in the project's `images/2x/`
-  /// directory with the name `cat.png` (the paths are relative to the
-  /// `pubspec.yaml` file).
-  ///
-  /// On a device with a 4.0 device pixel ratio, the `images/3.5x/cat.png` asset
-  /// would be used. On a device with a 1.0 device pixel ratio, the
-  /// `images/cat.png` resource would be used.
-  ///
-  /// The `images/cat.png` image can be omitted from disk (though it must still
-  /// be present in the manifest). If it is omitted, then on a device with a 1.0
-  /// device pixel ratio, the `images/2x/cat.png` image would be used instead.
-  ///
-  ///
-  /// ## Assets in packages
-  ///
-  /// To create the widget with an asset from a package, the [package] argument
-  /// must be provided. For instance, suppose a package called `my_icons` has
-  /// `icons/heart.png` .
-  ///
-  /// {@tool sample}
-  /// Then to display the image, use:
-  ///
-  /// ```dart
-  /// Image.asset('icons/heart.png', package: 'my_icons')
-  /// ```
-  /// {@end-tool}
-  ///
-  /// Assets used by the package itself should also be displayed using the
-  /// [package] argument as above.
-  ///
-  /// If the desired asset is specified in the `pubspec.yaml` of the package, it
-  /// is bundled automatically with the app. In particular, assets used by the
-  /// package itself must be specified in its `pubspec.yaml`.
-  ///
-  /// A package can also choose to have assets in its 'lib/' folder that are not
-  /// specified in its `pubspec.yaml`. In this case for those images to be
-  /// bundled, the app has to specify which ones to include. For instance a
-  /// package named `fancy_backgrounds` could have:
-  ///
-  /// ```
-  /// lib/backgrounds/background1.png
-  /// lib/backgrounds/background2.png
-  /// lib/backgrounds/background3.png
-  /// ```
-  ///
-  /// To include, say the first image, the `pubspec.yaml` of the app should
-  /// specify it in the assets section:
-  ///
-  /// ```yaml
-  ///  assets:
-  ///    - packages/fancy_backgrounds/backgrounds/background1.png
-  /// ```
-  ///
-  /// The `lib/` is implied, so it should not be included in the asset path.
-  ///
-  ///
-  /// See also:
-  ///
-  ///  * [AssetImage], which is used to implement the behavior when the scale is
-  ///    omitted.
-  ///  * [ExactAssetImage], which is used to implement the behavior when the
-  ///    scale is present.
-  ///  * <https://flutter.io/assets-and-images/>, an introduction to assets in
-  ///    Flutter.
-  ExtendedImage.asset(
-    String name, {
-    Key? key,
-    AssetBundle? bundle,
-    this.semanticLabel,
-    this.excludeFromSemantics = false,
-    double? scale,
-    this.width,
-    this.height,
-    this.color,
-    this.opacity,
-    this.colorBlendMode,
-    this.fit,
-    this.alignment = Alignment.center,
-    this.repeat = ImageRepeat.noRepeat,
-    this.centerSlice,
-    this.matchTextDirection = false,
-    this.gaplessPlayback = false,
-    String? package,
-    this.filterQuality = FilterQuality.low,
-    this.loadStateChanged,
-    this.shape,
-    this.border,
-    this.borderRadius,
-    this.clipBehavior = Clip.antiAlias,
-    this.enableLoadState = false,
-    this.beforePaintImage,
-    this.afterPaintImage,
-    this.mode = ExtendedImageMode.none,
-    this.clearMemoryCacheIfFailed = true,
-    this.onDoubleTap,
-    this.initGestureConfigHandler,
-    this.enableSlideOutPage = false,
-    BoxConstraints? constraints,
-    this.extendedImageEditorKey,
-    this.initEditorConfigHandler,
-    this.heroBuilderForSlidingPage,
-    this.clearMemoryCacheWhenDispose = false,
-    this.extendedImageGestureKey,
-    int? cacheWidth,
-    int? cacheHeight,
-    this.isAntiAlias = false,
-    double? compressionRatio,
-    int? maxBytes,
-    bool cacheRawData = false,
-    String? imageCacheName,
-    this.layoutInsets = EdgeInsets.zero,
-  }) : assert(cacheWidth == null || cacheWidth > 0),
-       assert(cacheHeight == null || cacheHeight > 0),
-       image = ExtendedResizeImage.resizeIfNeeded(
-         provider:
-             scale != null
-                 ? ExtendedExactAssetImageProvider(
-                   name,
-                   bundle: bundle,
-                   scale: scale,
-                   package: package,
-                   cacheRawData: cacheRawData,
-                   imageCacheName: imageCacheName,
-                 )
-                 : ExtendedAssetImageProvider(
-                   name,
-                   bundle: bundle,
-                   package: package,
-                   cacheRawData: cacheRawData,
-                   imageCacheName: imageCacheName,
-                 ),
-         compressionRatio: compressionRatio,
-         maxBytes: maxBytes,
-         cacheWidth: cacheWidth,
-         cacheHeight: cacheHeight,
-         cacheRawData: cacheRawData,
-         imageCacheName: imageCacheName,
-       ),
-       constraints =
-           (width != null || height != null)
-               ? constraints?.tighten(width: width, height: height) ??
-                   BoxConstraints.tightFor(width: width, height: height)
-               : constraints,
-       handleLoadingProgress = false,
-       super(key: key);
-
-  /// Creates a widget that displays an [ImageStream] obtained from a [File].
-  ///
-  /// The [file], [scale], and [repeat] arguments must not be null.
-  ///
-  /// Either the [width] and [height] arguments should be specified, or the
-  /// widget should be placed in a context that sets tight layout constraints.
-  /// Otherwise, the image dimensions will change as the image is loaded, which
-  /// will result in ugly layout changes.
-  ///
-  /// On Android, this may require the
-  /// `android.permission.READ_EXTERNAL_STORAGE` permission.
-  ///
-  /// Use [filterQuality] to change the quality when scailing an image.
-  /// Use the [FilterQuality.low] quality setting to scale the image,
-  /// which corresponds to bilinear interpolation, rather than the default
-  /// [FilterQuality.none] which corresponds to nearest-neighbor.
-  ///
-  /// If [excludeFromSemantics] is true, then [semanticLabel] will be ignored.
-  ExtendedImage.file(
-    File file, {
-    Key? key,
-    double scale = 1.0,
-    this.semanticLabel,
-    this.excludeFromSemantics = false,
-    this.width,
-    this.height,
-    this.color,
-    this.opacity,
-    this.colorBlendMode,
-    this.fit,
-    this.alignment = Alignment.center,
-    this.repeat = ImageRepeat.noRepeat,
-    this.centerSlice,
-    this.matchTextDirection = false,
-    this.gaplessPlayback = false,
-    this.filterQuality = FilterQuality.low,
-    this.loadStateChanged,
-    this.shape,
-    this.border,
-    this.borderRadius,
-    this.clipBehavior = Clip.antiAlias,
-    this.enableLoadState = false,
-    this.beforePaintImage,
-    this.afterPaintImage,
-    this.mode = ExtendedImageMode.none,
-    this.clearMemoryCacheIfFailed = true,
-    this.onDoubleTap,
-    this.initGestureConfigHandler,
-    this.enableSlideOutPage = false,
-    BoxConstraints? constraints,
-    this.extendedImageEditorKey,
-    this.initEditorConfigHandler,
-    this.heroBuilderForSlidingPage,
-    this.clearMemoryCacheWhenDispose = false,
-    this.extendedImageGestureKey,
-    int? cacheWidth,
-    int? cacheHeight,
-    this.isAntiAlias = false,
-    double? compressionRatio,
-    int? maxBytes,
-    bool cacheRawData = false,
-    String? imageCacheName,
-    this.layoutInsets = EdgeInsets.zero,
-  }) : // FileImage is not supported on Flutter Web therefore neither this method.
-       assert(
-         !kIsWeb,
-         'ExtendedImage.file is not supported on Flutter Web. '
-         'Consider using either ExtendedImage.asset or ExtendedImage.network instead.',
-       ),
-       assert(cacheWidth == null || cacheWidth > 0),
-       assert(cacheHeight == null || cacheHeight > 0),
-       image = ExtendedResizeImage.resizeIfNeeded(
-         provider: ExtendedFileImageProvider(
-           file,
-           scale: scale,
-           cacheRawData: cacheRawData,
-           imageCacheName: imageCacheName,
-         ),
-         compressionRatio: compressionRatio,
-         maxBytes: maxBytes,
-         cacheWidth: cacheWidth,
-         cacheHeight: cacheHeight,
-         cacheRawData: cacheRawData,
-         imageCacheName: imageCacheName,
-       ),
-       constraints =
-           (width != null || height != null)
-               ? constraints?.tighten(width: width, height: height) ??
-                   BoxConstraints.tightFor(width: width, height: height)
-               : constraints,
-       handleLoadingProgress = false,
-       super(key: key);
-
-  /// Creates a widget that displays an [ImageStream] obtained from a [Uint8List].
-  ///
-  /// The [bytes], [scale], and [repeat] arguments must not be null.
-  ///
-  /// Either the [width] and [height] arguments should be specified, or the
-  /// widget should be placed in a context that sets tight layout constraints.
-  /// Otherwise, the image dimensions will change as the image is loaded, which
-  /// will result in ugly layout changes.
-  ///
-  /// Use [filterQuality] to change the quality when scaling an image.
-  /// Use the [FilterQuality.low] quality setting to scale the image,
-  /// which corresponds to bilinear interpolation, rather than the default
-  /// [FilterQuality.none] which corresponds to nearest-neighbor.
-  ///
-  /// If [excludeFromSemantics] is true, then [semanticLabel] will be ignored.
-  ExtendedImage.memory(
-    Uint8List bytes, {
-    Key? key,
-    double scale = 1.0,
-    this.semanticLabel,
-    this.excludeFromSemantics = false,
-    this.width,
-    this.height,
-    this.color,
-    this.opacity,
-    this.colorBlendMode,
-    this.fit,
-    this.alignment = Alignment.center,
-    this.repeat = ImageRepeat.noRepeat,
-    this.centerSlice,
-    this.matchTextDirection = false,
-    this.gaplessPlayback = false,
-    this.filterQuality = FilterQuality.low,
-    this.loadStateChanged,
-    this.shape,
-    this.border,
-    this.borderRadius,
-    this.clipBehavior = Clip.antiAlias,
-    this.enableLoadState = false,
-    this.beforePaintImage,
-    this.afterPaintImage,
-    this.mode = ExtendedImageMode.none,
-    this.clearMemoryCacheIfFailed = true,
-    this.onDoubleTap,
-    this.initGestureConfigHandler,
-    this.enableSlideOutPage = false,
-    BoxConstraints? constraints,
-    this.extendedImageEditorKey,
-    this.initEditorConfigHandler,
-    this.heroBuilderForSlidingPage,
-    this.clearMemoryCacheWhenDispose = false,
-    this.extendedImageGestureKey,
-    int? cacheWidth,
-    int? cacheHeight,
-    this.isAntiAlias = false,
-    double? compressionRatio,
-    int? maxBytes,
-    bool cacheRawData = false,
-    String? imageCacheName,
-    this.layoutInsets = EdgeInsets.zero,
-  }) : assert(cacheWidth == null || cacheWidth > 0),
-       assert(cacheHeight == null || cacheHeight > 0),
-       image = ExtendedResizeImage.resizeIfNeeded(
-         provider: ExtendedMemoryImageProvider(
-           bytes,
-           scale: scale,
-           cacheRawData: cacheRawData,
-           imageCacheName: imageCacheName,
-         ),
-         compressionRatio: compressionRatio,
-         maxBytes: maxBytes,
-         cacheWidth: cacheWidth,
-         cacheHeight: cacheHeight,
-         cacheRawData: cacheRawData,
-         imageCacheName: imageCacheName,
-       ),
-       constraints =
-           (width != null || height != null)
-               ? constraints?.tighten(width: width, height: height) ??
-                   BoxConstraints.tightFor(width: width, height: height)
-               : constraints,
-       handleLoadingProgress = false,
-       super(key: key);
-
-  ExtendedImage.network(
-    String url, {
-    Key? key,
-    this.semanticLabel,
-    this.excludeFromSemantics = false,
-    this.width,
-    this.height,
-    this.color,
-    this.opacity,
-    this.colorBlendMode,
-    this.fit,
-    this.alignment = Alignment.center,
-    this.repeat = ImageRepeat.noRepeat,
-    this.centerSlice,
-    this.matchTextDirection = false,
-    this.gaplessPlayback = false,
-    this.filterQuality = FilterQuality.low,
-    this.loadStateChanged,
-    this.shape,
-    this.border,
-    this.borderRadius,
-    this.clipBehavior = Clip.antiAlias,
-    this.enableLoadState = true,
-    this.beforePaintImage,
-    this.afterPaintImage,
-    this.mode = ExtendedImageMode.none,
-    this.clearMemoryCacheIfFailed = true,
-    this.onDoubleTap,
-    this.initGestureConfigHandler,
-    this.enableSlideOutPage = false,
-    BoxConstraints? constraints,
-    CancellationToken? cancelToken,
-    int retries = 3,
-    Duration? timeLimit,
-    Map<String, String>? headers,
-    bool cache = true,
-    double scale = 1.0,
-    Duration timeRetry = const Duration(milliseconds: 100),
-    this.extendedImageEditorKey,
-    this.initEditorConfigHandler,
-    this.heroBuilderForSlidingPage,
-    this.clearMemoryCacheWhenDispose = false,
-    this.handleLoadingProgress = false,
-    this.extendedImageGestureKey,
-    int? cacheWidth,
-    int? cacheHeight,
-    this.isAntiAlias = false,
-    String? cacheKey,
-    bool printError = true,
-    double? compressionRatio,
-    int? maxBytes,
-    bool cacheRawData = false,
-    String? imageCacheName,
-    Duration? cacheMaxAge,
-    this.layoutInsets = EdgeInsets.zero,
-    WebHtmlElementStrategy webHtmlElementStrategy =
-        WebHtmlElementStrategy.never,
-  }) : assert(cacheWidth == null || cacheWidth > 0),
-       assert(cacheHeight == null || cacheHeight > 0),
-       image = ExtendedResizeImage.resizeIfNeeded(
-         provider: ExtendedNetworkImageProvider(
-           url,
-           scale: scale,
-           headers: headers,
-           cache: cache,
-           cancelToken: cancelToken,
-           retries: retries,
-           timeRetry: timeRetry,
-           timeLimit: timeLimit,
-           cacheKey: cacheKey,
-           printError: printError,
-           cacheRawData: cacheRawData,
-           imageCacheName: imageCacheName,
-           cacheMaxAge: cacheMaxAge,
-           webHtmlElementStrategy: webHtmlElementStrategy,
-         ),
-         compressionRatio: compressionRatio,
-         maxBytes: maxBytes,
-         cacheWidth: cacheWidth,
-         cacheHeight: cacheHeight,
-         cacheRawData: cacheRawData,
-         imageCacheName: imageCacheName,
-       ),
-       assert(constraints == null || constraints.debugAssertIsValid()),
-       constraints =
-           (width != null || height != null)
-               ? constraints?.tighten(width: width, height: height) ??
-                   BoxConstraints.tightFor(width: width, height: height)
-               : constraints,
-       assert(cacheWidth == null || cacheWidth > 0),
-       assert(cacheHeight == null || cacheHeight > 0),
        super(key: key);
 
   /// key of ExtendedImageGesture
@@ -632,7 +151,7 @@ class ExtendedImage extends StatefulWidget {
   final LoadStateChanged? loadStateChanged;
 
   /// The image to display.
-  final ImageProvider image;
+  final Widget child;
 
   /// If non-null, require the image to have this width.
   ///
@@ -828,7 +347,6 @@ class ExtendedImage extends StatefulWidget {
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
-    properties.add(DiagnosticsProperty<ImageProvider>('image', image));
     properties.add(DoubleProperty('width', width, defaultValue: null));
     properties.add(DoubleProperty('height', height, defaultValue: null));
     properties.add(ColorProperty('color', color, defaultValue: null));
@@ -912,12 +430,7 @@ class ExtendedImage extends StatefulWidget {
       case LoadState.failed:
         return Container(
           alignment: Alignment.center,
-          child: GestureDetector(
-            onTap: () {
-              state.reLoadImage();
-            },
-            child: const Text('Failed to load image'),
-          ),
+          child: const Text('Failed to load image'),
         );
     }
   };
@@ -926,41 +439,27 @@ class ExtendedImage extends StatefulWidget {
 class _ExtendedImageState extends State<ExtendedImage>
     with ExtendedImageState, WidgetsBindingObserver {
   late LoadState _loadState;
-  ImageStream? _imageStream;
-  ImageInfo? _imageInfo;
-  bool _isListeningToStream = false;
   late bool _invertColors;
   ExtendedImageSlidePageState? _slidePageState;
-  ImageChunkEvent? _loadingProgress;
-  int? _frameNumber;
-  bool _wasSynchronouslyLoaded = false;
   late DisposableBuildContext<State<ExtendedImage>> _scrollAwareContext;
   Object? _lastException;
   StackTrace? _lastStack;
   ImageStreamCompleterHandle? _completerHandle;
 
-  ImageStreamListener? _imageStreamListener;
-
   @override
   Widget get completedWidget => _getCompletedWidget();
-
-  @override
-  ImageInfo? get extendedImageInfo => _imageInfo;
 
   @override
   LoadState get extendedImageLoadState => _loadState;
 
   @override
-  int? get frameNumber => _frameNumber;
-
-  @override
-  ImageProvider get imageProvider => widget.image;
-
-  @override
-  Object? get imageStreamKey => _imageStream?.key;
-
-  @override
   ExtendedImage get imageWidget => widget;
+
+  @override
+  Widget get child => widget.child;
+
+  @override
+  Size get size => Size(widget.width ?? 0, widget.height ?? 0);
 
   @override
   bool get invertColors => _invertColors;
@@ -972,16 +471,7 @@ class _ExtendedImageState extends State<ExtendedImage>
   StackTrace? get lastStack => _lastStack;
 
   @override
-  ImageChunkEvent? get loadingProgress => _loadingProgress;
-
-  @override
   ExtendedImageSlidePageState? get slidePageState => _slidePageState;
-
-  // Updates _imageStream to newStream, and moves the stream listener
-  // registration from the old stream to the new stream (if a listener was
-  // registered).
-  @override
-  bool get wasSynchronouslyLoaded => _wasSynchronouslyLoaded;
 
   @override
   Widget build(BuildContext context) {
@@ -1069,23 +559,6 @@ class _ExtendedImageState extends State<ExtendedImage>
   }
 
   @override
-  void debugFillProperties(DiagnosticPropertiesBuilder description) {
-    super.debugFillProperties(description);
-    description.add(DiagnosticsProperty<ImageStream>('stream', _imageStream));
-    description.add(DiagnosticsProperty<ImageInfo>('pixels', _imageInfo));
-    description.add(
-      DiagnosticsProperty<ImageChunkEvent>('loadingProgress', _loadingProgress),
-    );
-    description.add(DiagnosticsProperty<int>('frameNumber', _frameNumber));
-    description.add(
-      DiagnosticsProperty<bool>(
-        'wasSynchronouslyLoaded',
-        _wasSynchronouslyLoaded,
-      ),
-    );
-  }
-
-  @override
   void didChangeAccessibilityFeatures() {
     super.didChangeAccessibilityFeatures();
     setState(() {
@@ -1096,18 +569,11 @@ class _ExtendedImageState extends State<ExtendedImage>
   @override
   void didChangeDependencies() {
     _updateInvertColors();
-    _resolveImage();
 
     _slidePageState = null;
     if (widget.enableSlideOutPage) {
       _slidePageState =
           context.findAncestorStateOfType<ExtendedImageSlidePageState>();
-    }
-
-    if (TickerMode.of(context)) {
-      _listenToStream();
-    } else {
-      _stopListeningToStream(keepStreamAlive: true);
     }
 
     super.didChangeDependencies();
@@ -1116,15 +582,6 @@ class _ExtendedImageState extends State<ExtendedImage>
   @override
   void didUpdateWidget(ExtendedImage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_isListeningToStream &&
-        widget.handleLoadingProgress != oldWidget.handleLoadingProgress) {
-      final ImageStreamListener oldListener = _getListener();
-      _imageStream!.addListener(_getListener(recreateListener: true));
-      _imageStream!.removeListener(oldListener);
-    }
-    if (widget.image != oldWidget.image) {
-      _resolveImage();
-    }
     if (widget.enableSlideOutPage != oldWidget.enableSlideOutPage) {
       _slidePageState = null;
       if (widget.enableSlideOutPage) {
@@ -1136,28 +593,9 @@ class _ExtendedImageState extends State<ExtendedImage>
 
   @override
   void dispose() {
-    assert(_imageStream != null);
-
     WidgetsBinding.instance.removeObserver(this);
-    _stopListeningToStream();
     _completerHandle?.dispose();
     _scrollAwareContext.dispose();
-    _replaceImage(info: null);
-    // TODO(zmtzawqlp): Exception has occurred
-    // https://github.com/flutter/flutter/issues/77576
-    if (widget.clearMemoryCacheWhenDispose) {
-      // if (widget.image is ExtendedImageProvider) {
-      //   (widget.image as ExtendedImageProvider<dynamic>)
-      //       .evict(includeLive: false);
-      // }
-      widget.image
-          .obtainCacheStatus(configuration: ImageConfiguration.empty)
-          .then((ImageCacheStatus? value) {
-            if (value?.keepAlive ?? false) {
-              widget.image.evict();
-            }
-          });
-    }
 
     super.dispose();
   }
@@ -1166,35 +604,17 @@ class _ExtendedImageState extends State<ExtendedImage>
   void initState() {
     super.initState();
     returnLoadStateChangedWidget = false;
-    _loadState = LoadState.loading;
+    // _loadState = LoadState.loading;
+    _loadState = LoadState.completed;
 
     WidgetsBinding.instance.addObserver(this);
     _scrollAwareContext = DisposableBuildContext<State<ExtendedImage>>(this);
   }
 
-  @override
-  void reassemble() {
-    _resolveImage(); // in case the image cache was flushed
-    super.reassemble();
-  }
-
-  //reload image as you wish,(loaded failed)
-  @override
-  void reLoadImage() {
-    _resolveImage(true);
-  }
-
   Widget _buildExtendedRawImage() {
     return ExtendedRawImage(
-      // Do not clone the image, because RawImage is a stateless wrapper.
-      // The image will be disposed by this state object when it is not needed
-      // anymore, such as when it is unmounted or when the image stream pushes
-      // a new image.
-      image: _imageInfo?.image,
-      debugImageLabel: _imageInfo?.debugLabel,
       width: widget.width,
       height: widget.height,
-      scale: _imageInfo?.scale ?? 1.0,
       color: widget.color,
       opacity: widget.opacity,
       colorBlendMode: widget.colorBlendMode,
@@ -1227,153 +647,9 @@ class _ExtendedImageState extends State<ExtendedImage>
     return current;
   }
 
-  ImageStreamListener _getListener({bool recreateListener = false}) {
-    if (_imageStreamListener == null || recreateListener) {
-      _lastException = null;
-      _lastStack = null;
-      _imageStreamListener = ImageStreamListener(
-        _handleImageFrame,
-        onChunk: widget.handleLoadingProgress ? _handleImageChunk : null,
-        onError: _loadFailed,
-      );
-    }
-    return _imageStreamListener!;
-  }
-
-  void _handleImageChunk(ImageChunkEvent event) {
-    assert(widget.handleLoadingProgress);
-    setState(() {
-      _loadingProgress = event;
-      _lastException = null;
-      _lastStack = null;
-    });
-  }
-
-  void _handleImageFrame(ImageInfo imageInfo, bool synchronousCall) {
-    setState(() {
-      _replaceImage(info: imageInfo);
-      _loadState = LoadState.completed;
-      _loadingProgress = null;
-      _lastException = null;
-      _lastStack = null;
-      _frameNumber = _frameNumber == null ? 0 : _frameNumber! + 1;
-      _wasSynchronouslyLoaded = _wasSynchronouslyLoaded | synchronousCall;
-    });
-  }
-
-  void _listenToStream() {
-    if (_isListeningToStream) {
-      return;
-    }
-    _imageStream!.addListener(_getListener());
-    _completerHandle?.dispose();
-    _completerHandle = null;
-    _isListeningToStream = true;
-  }
-
-  void _loadFailed(dynamic exception, StackTrace? stackTrace) {
-    setState(() {
-      _lastStack = stackTrace;
-      _lastException = exception;
-      _loadState = LoadState.failed;
-    });
-
-    if (widget.clearMemoryCacheIfFailed) {
-      scheduleMicrotask(() {
-        widget.image.evict();
-        // PaintingBinding.instance.imageCache.evict(key);
-      });
-    }
-  }
-
-  void _replaceImage({required ImageInfo? info}) {
-    final ImageInfo? oldImageInfo = _imageInfo;
-    SchedulerBinding.instance.addPostFrameCallback(
-      (_) => oldImageInfo?.dispose(),
-    );
-    _imageInfo = info;
-  }
-
-  void _resolveImage([bool rebuild = false]) {
-    if (rebuild) {
-      widget.image.evict();
-    }
-
-    final ScrollAwareImageProvider provider = ScrollAwareImageProvider<Object>(
-      context: _scrollAwareContext,
-      imageProvider: widget.image,
-    );
-
-    final ImageStream newStream = provider.resolve(
-      createLocalImageConfiguration(
-        context,
-        size:
-            widget.width != null && widget.height != null
-                ? Size(widget.width!, widget.height!)
-                : null,
-      ),
-    );
-
-    if (_imageInfo != null && !rebuild && _imageStream?.key == newStream.key) {
-      setState(() {
-        _loadState = LoadState.completed;
-      });
-    }
-
-    _updateSourceStream(newStream, rebuild: rebuild);
-  }
-
-  /// Stops listening to the image stream, if this state object has attached a
-  /// listener.
-  ///
-  /// If the listener from this state is the last listener on the stream, the
-  /// stream will be disposed. To keep the stream alive, set `keepStreamAlive`
-  /// to true, which create [ImageStreamCompleterHandle] to keep the completer
-  /// alive and is compatible with the [TickerMode] being off.
-  void _stopListeningToStream({bool keepStreamAlive = false}) {
-    if (!_isListeningToStream) {
-      return;
-    }
-    if (keepStreamAlive &&
-        _completerHandle == null &&
-        _imageStream?.completer != null) {
-      _completerHandle = _imageStream!.completer!.keepAlive();
-    }
-    _imageStream!.removeListener(_getListener());
-    _isListeningToStream = false;
-  }
-
   void _updateInvertColors() {
     _invertColors =
         MediaQuery.maybeOf(context)?.invertColors ??
         SemanticsBinding.instance.accessibilityFeatures.invertColors;
-  }
-
-  void _updateSourceStream(ImageStream newStream, {bool rebuild = false}) {
-    if (_imageStream?.key == newStream.key) {
-      return;
-    }
-
-    if (_isListeningToStream) {
-      _imageStream?.removeListener(_getListener());
-    }
-
-    if (!widget.gaplessPlayback || rebuild) {
-      setState(() {
-        _replaceImage(info: null);
-        _loadState = LoadState.loading;
-      });
-    }
-
-    setState(() {
-      _loadingProgress = null;
-      _frameNumber = null;
-      _wasSynchronouslyLoaded = false;
-    });
-
-    _imageStream = newStream;
-    if (_isListeningToStream) {
-      _imageStream!.addListener(_getListener());
-    }
   }
 }

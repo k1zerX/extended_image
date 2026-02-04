@@ -1,21 +1,21 @@
-import 'dart:ui' as ui show Image;
+import 'dart:ui' as ui;
 
 import 'package:extended_image/src/editor/edit_action_details.dart';
 import 'package:extended_image/src/gesture/utils.dart';
 import 'package:extended_image/src/typedef.dart';
-import 'package:flutter/material.dart' hide Image;
+import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import 'painting.dart';
 
-class ExtendedRenderImage extends RenderBox {
+class ExtendedRenderImage extends RenderBox
+    with RenderObjectWithChildMixin<RenderBox> {
   /// Creates a render box that displays an image.
   ///
   /// The [scale], [alignment], [repeat], [matchTextDirection] and [filterQuality] arguments
   /// must not be null. The [textDirection] argument must not be null if
   /// [alignment] will need resolving or if [matchTextDirection] is true.
   ExtendedRenderImage({
-    ui.Image? image,
     this.debugImageLabel,
     double? width,
     double? height,
@@ -38,8 +38,9 @@ class ExtendedRenderImage extends RenderBox {
     GestureDetails? gestureDetails,
     EditActionDetails? editActionDetails,
     EdgeInsets layoutInsets = EdgeInsets.zero,
-  }) : _image = image,
-       _width = width,
+    RenderBox? child,
+    double devicePixelRatio = 1.0,
+  }) : _width = width,
        _height = height,
        _scale = scale,
        _color = color,
@@ -59,8 +60,22 @@ class ExtendedRenderImage extends RenderBox {
        _afterPaintImage = afterPaintImage,
        _gestureDetails = gestureDetails,
        _editActionDetails = editActionDetails,
-       _layoutInsets = layoutInsets {
+       _layoutInsets = layoutInsets,
+       _devicePixelRatio = devicePixelRatio {
+    this.child = child;
     _updateColorFilter();
+  }
+
+  double _devicePixelRatio;
+  double get devicePixelRatio => _devicePixelRatio;
+  set devicePixelRatio(double value) {
+    if (value == _devicePixelRatio) {
+      return;
+    }
+    _devicePixelRatio = value;
+    if (child != null) {
+      markNeedsCompositedLayerUpdate();
+    }
   }
 
   EdgeInsets _layoutInsets;
@@ -142,27 +157,6 @@ class ExtendedRenderImage extends RenderBox {
     _resolvedAlignment = null;
     _flipHorizontally = null;
     markNeedsPaint();
-  }
-
-  /// The image to display.
-  ui.Image? get image => _image;
-  ui.Image? _image;
-  set image(ui.Image? value) {
-    if (value == _image) {
-      return;
-    }
-    // If we get a clone of our image, it's the same underlying native data -
-    // dispose of the new clone and return early.
-    if (value != null && _image != null && value.isCloneOf(_image!)) {
-      value.dispose();
-      return;
-    }
-    _image?.dispose();
-    _image = value;
-    markNeedsPaint();
-    if (_width == null || _height == null) {
-      markNeedsLayout();
-    }
   }
 
   /// A string used to identify the source of the image.
@@ -424,15 +418,8 @@ class ExtendedRenderImage extends RenderBox {
       height: _height,
     ).enforce(constraints);
 
-    if (_image == null) {
-      return constraints.smallest;
-    }
-
     return constraints.constrainSizeAndAttemptToPreserveAspectRatio(
-      Size(
-        _image!.width.toDouble() / _scale,
-        _image!.height.toDouble() / _scale,
-      ),
+      Size(_width ?? 0, _height ?? 0),
     );
   }
 
@@ -484,8 +471,20 @@ class ExtendedRenderImage extends RenderBox {
 
   @override
   void performLayout() {
+    // Always use image-based sizing, even when we have a child
     size = _sizeForConstraints(constraints);
+
+    // If we have a child, layout it to match our size
+    if (child != null) {
+      child!.layout(BoxConstraints.loose(size), parentUsesSize: true);
+    }
   }
+
+  @override
+  bool get isRepaintBoundary => child != null || super.isRepaintBoundary;
+
+  @override
+  bool get alwaysNeedsCompositing => child != null;
 
   @override
   void attach(covariant PipelineOwner owner) {
@@ -500,21 +499,35 @@ class ExtendedRenderImage extends RenderBox {
   }
 
   @override
-  void paint(PaintingContext context, Offset offset) {
-    if (_image == null) {
-      return;
-    }
+  OffsetLayer updateCompositedLayer({
+    required covariant _ChildImageLayer? oldLayer,
+  }) {
+    final _ChildImageLayer layer =
+        oldLayer ??
+        _ChildImageLayer(
+          paintExtended: _paintWithCapturedImage,
+          renderImage: this,
+        );
+    layer
+      ..size = child?.size ?? Size.zero
+      ..devicePixelRatio = devicePixelRatio
+      ..paintExtended = _paintWithCapturedImage
+      ..renderImage = this;
+    return layer;
+  }
+
+  void _paintWithCapturedImage(ui.Image image, Canvas canvas, Offset offset) {
     _resolve();
     assert(_resolvedAlignment != null);
     assert(_flipHorizontally != null);
-    Rect rect = offset & size;
+    Rect rect = Offset.zero & size;
     if (gestureDetails != null && gestureDetails!.slidePageOffset != null) {
       rect = rect.shift(-gestureDetails!.slidePageOffset!);
     }
     paintExtendedImage(
-      canvas: context.canvas,
+      canvas: canvas,
       rect: rect,
-      image: _image!,
+      image: image,
       debugImageLabel: debugImageLabel,
       scale: _scale,
       opacity: _opacity?.value ?? 1.0,
@@ -537,67 +550,105 @@ class ExtendedRenderImage extends RenderBox {
   }
 
   @override
-  void dispose() {
-    _image?.dispose();
-    _image = null;
-    super.dispose();
+  void paint(PaintingContext context, Offset offset) {
+    // If we have a child, render it to an image and use that
+    if (child != null) {
+      assert(offset == Offset.zero);
+      // The child will be rendered to an image by the OffsetLayer
+      // We paint the child normally, and the layer will capture it
+      context.paintChild(child!, offset);
+      return;
+    }
+  }
+
+  // Get the rendered image from the layer for applying crop/rotate
+  ui.Image? get renderedChildImage {
+    if (child == null) return null;
+    final OffsetLayer? layer = this.layer as OffsetLayer?;
+    if (layer is _ChildImageLayer) {
+      return layer.childImage;
+    }
+    return null;
+  }
+}
+
+/// A layer that captures child rendering as a ui.Image for processing
+class _ChildImageLayer extends OffsetLayer {
+  _ChildImageLayer({required this.paintExtended, required this.renderImage});
+
+  Size _size = Size.zero;
+  double _devicePixelRatio = 1.0;
+  ui.Image? _childImage;
+  ui.Picture? _lastPicture;
+
+  void Function(ui.Image, Canvas, Offset) paintExtended;
+  ExtendedRenderImage renderImage;
+
+  Size get size => _size;
+  set size(Size value) {
+    if (value == size) return;
+    _size = value;
+    _childImage?.dispose();
+    _childImage = null;
+    markNeedsAddToScene();
+  }
+
+  double get devicePixelRatio => _devicePixelRatio;
+  set devicePixelRatio(double value) {
+    if (value == devicePixelRatio) return;
+    _devicePixelRatio = value;
+    _childImage?.dispose();
+    _childImage = null;
+    markNeedsAddToScene();
+  }
+
+  ui.Image? get childImage => _childImage;
+
+  ui.Image _buildChildScene(Rect bounds, double pixelRatio) {
+    final ui.SceneBuilder builder = ui.SceneBuilder();
+    final Matrix4 transform = Matrix4.diagonal3Values(
+      pixelRatio,
+      pixelRatio,
+      1,
+    );
+    builder.pushTransform(transform.storage);
+    addChildrenToScene(builder);
+    builder.pop();
+    return builder.build().toImageSync(
+      (pixelRatio * bounds.width).ceil(),
+      (pixelRatio * bounds.height).ceil(),
+    );
   }
 
   @override
-  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
-    super.debugFillProperties(properties);
-    properties.add(DiagnosticsProperty<ui.Image>('image', image));
-    properties.add(DoubleProperty('width', width, defaultValue: null));
-    properties.add(DoubleProperty('height', height, defaultValue: null));
-    properties.add(DoubleProperty('scale', scale, defaultValue: 1.0));
-    properties.add(ColorProperty('color', color, defaultValue: null));
-    properties.add(
-      DiagnosticsProperty<Animation<double>?>(
-        'opacity',
-        opacity,
-        defaultValue: null,
-      ),
-    );
-    properties.add(
-      EnumProperty<BlendMode>(
-        'colorBlendMode',
-        colorBlendMode,
-        defaultValue: null,
-      ),
-    );
-    properties.add(EnumProperty<BoxFit>('fit', fit, defaultValue: null));
-    properties.add(
-      DiagnosticsProperty<AlignmentGeometry>(
-        'alignment',
-        alignment,
-        defaultValue: null,
-      ),
-    );
-    properties.add(
-      EnumProperty<ImageRepeat>(
-        'repeat',
-        repeat,
-        defaultValue: ImageRepeat.noRepeat,
-      ),
-    );
-    properties.add(
-      DiagnosticsProperty<Rect>('centerSlice', centerSlice, defaultValue: null),
-    );
-    properties.add(
-      FlagProperty(
-        'matchTextDirection',
-        value: matchTextDirection,
-        ifTrue: 'match text direction',
-      ),
-    );
-    properties.add(
-      EnumProperty<TextDirection>(
-        'textDirection',
-        textDirection,
-        defaultValue: null,
-      ),
-    );
-    properties.add(DiagnosticsProperty<bool>('invertColors', invertColors));
-    properties.add(EnumProperty<FilterQuality>('filterQuality', filterQuality));
+  void addToScene(ui.SceneBuilder builder) {
+    if (size.isEmpty) return;
+
+    // Capture child rendering as image
+    final ui.Image image = _buildChildScene(offset & size, devicePixelRatio);
+
+    // Use paintExtendedImage to apply crop/rotate
+    final ui.PictureRecorder pictureRecorder = ui.PictureRecorder();
+    final Canvas canvas = Canvas(pictureRecorder);
+
+    try {
+      paintExtended(image, canvas, offset);
+    } finally {
+      image.dispose();
+    }
+
+    final ui.Picture picture = pictureRecorder.endRecording();
+    _lastPicture?.dispose();
+    _lastPicture = picture;
+    builder.addPicture(offset, picture);
+  }
+
+  @override
+  void dispose() {
+    _childImage?.dispose();
+    _childImage = null;
+    _lastPicture?.dispose();
+    _lastPicture = null;
+    super.dispose();
   }
 }

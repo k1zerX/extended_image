@@ -20,7 +20,9 @@ dependencies:
     sdk: flutter
   meta: ^1.7.0
   vector_math: ^2.1.4
-dependency_overrides:
-  # extended_image_library:
-  #   path: ../extended_image_library
-
+  flutter_shaders: ^0.1.0
+  video_player: ^2.10.0
+  
+# dependency_overrides:
+#   extended_image_library:
+#     path: ../extended_image_library

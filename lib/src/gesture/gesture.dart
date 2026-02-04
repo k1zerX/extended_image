@@ -68,16 +68,10 @@ class ExtendedImageGestureState extends State<ExtendedImageGesture>
 
   @override
   Widget build(BuildContext context) {
-    if (_gestureConfig!.cacheGesture) {
-      _gestureDetailsCache[widget.extendedImageState.imageStreamKey] =
-          _gestureDetails;
-    }
-
     Widget image = ExtendedRawImage(
-      image: widget.extendedImageState.extendedImageInfo?.image,
+      child: widget.extendedImageState.child,
       width: widget.extendedImageState.imageWidget.width,
       height: widget.extendedImageState.imageWidget.height,
-      scale: widget.extendedImageState.extendedImageInfo?.scale ?? 1.0,
       color: widget.extendedImageState.imageWidget.color,
       colorBlendMode: widget.extendedImageState.imageWidget.colorBlendMode,
       fit: widget.extendedImageState.imageWidget.fit,
@@ -490,13 +484,6 @@ class ExtendedImageGestureState extends State<ExtendedImageGesture>
       );
     }
 
-    if (_gestureConfig!.cacheGesture) {
-      final GestureDetails? cache =
-          _gestureDetailsCache[widget.extendedImageState.imageStreamKey];
-      if (cache != null) {
-        _gestureDetails = cache;
-      }
-    }
     _gestureDetails ??= GestureDetails(
       totalScale: _gestureConfig!.initialScale,
       offset: Offset.zero,
@@ -650,12 +637,8 @@ class GestureWidgetDelegateFromState extends SingleChildLayoutDelegate {
     Rect destinationRect = getDestinationRect(
       rect: rect,
       inputSize: Size(
-        width ??
-            state.widget.extendedImageState.extendedImageInfo!.image.width
-                .toDouble(),
-        height ??
-            state.widget.extendedImageState.extendedImageInfo!.image.height
-                .toDouble(),
+        width ?? state.widget.extendedImageState.size.width,
+        height ?? state.widget.extendedImageState.size.height,
       ),
       fit: fit ?? state.widget.extendedImageState.imageWidget.fit,
     );
