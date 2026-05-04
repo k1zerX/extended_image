@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:vector_math/vector_math_64.dart' hide Colors;
 import 'crop_layer.dart';
@@ -12,6 +14,218 @@ part 'image_editor_controller.dart';
 ///
 ///  create by zmtzawqlp on 2019/8/22
 ///
+
+typedef _TickerGetter<T> = T Function(Duration elapsed);
+typedef _TickerUpdate<T> = bool Function(T previous, T current);
+typedef _TickerBuilder<T> = Widget Function(BuildContext context, T value);
+
+class _TickerWidget<T> extends StatefulWidget {
+  const _TickerWidget({
+    required this.getter,
+    required this.builder,
+    this.update = defaultUpdate<dynamic>,
+    super.key,
+  });
+
+  static bool defaultUpdate<T>(T previous, T current) => previous != current;
+
+  final _TickerGetter<T> getter;
+  final _TickerUpdate<T> update;
+  final _TickerBuilder<T> builder;
+
+  @override
+  State<_TickerWidget<T>> createState() => _TickerWidgetState<T>();
+}
+
+class _TickerWidgetState<T> extends State<_TickerWidget<T>>
+    with SingleTickerProviderStateMixin {
+  late final Ticker ticker = createTicker(onTick);
+  late T value = widget.getter(Duration.zero);
+
+  void onTick(Duration elapsed) {
+    final newValue = widget.getter(elapsed);
+    if (widget.update(value, newValue)) {
+      setState(() {
+        value = newValue;
+      });
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(ticker.start());
+  }
+
+  @override
+  void dispose() {
+    ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, value);
+}
+
+class _Opacity extends SingleChildRenderObjectWidget {
+  const _Opacity({super.key, required this.opacity, super.child})
+    : assert(opacity >= 0.0 && opacity <= 1.0);
+
+  final double opacity;
+
+  @override
+  _RenderOpacity createRenderObject(BuildContext context) {
+    return _RenderOpacity(opacity: opacity);
+  }
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderOpacity renderObject) {
+    renderObject.opacity = opacity;
+  }
+}
+
+class _RenderOpacity extends RenderProxyBox {
+  /// Creates a partially transparent render object.
+  ///
+  /// The [opacity] argument must be between 0.0 and 1.0, inclusive.
+  _RenderOpacity({double opacity = 1.0, RenderBox? child})
+    : assert(opacity >= 0.0 && opacity <= 1.0),
+      _opacity = opacity,
+      _alpha = ui.Color.getAlphaFromOpacity(opacity),
+      super(child);
+
+  @override
+  bool get alwaysNeedsCompositing => child != null;
+
+  @override
+  bool get isRepaintBoundary => alwaysNeedsCompositing;
+
+  int _alpha;
+
+  /// The fraction to scale the child's alpha value.
+  ///
+  /// An opacity of 1.0 is fully opaque. An opacity of 0.0 is fully transparent
+  /// (i.e., invisible).
+  ///
+  /// Values 1.0 and 0.0 are painted with a fast path. Other values
+  /// require painting the child into an intermediate buffer, which is
+  /// expensive.
+  double get opacity => _opacity;
+  double _opacity;
+  set opacity(double value) {
+    assert(value >= 0.0 && value <= 1.0);
+    if (_opacity == value) {
+      return;
+    }
+    final bool didNeedCompositing = alwaysNeedsCompositing;
+    _opacity = value;
+    _alpha = ui.Color.getAlphaFromOpacity(_opacity);
+    if (didNeedCompositing != alwaysNeedsCompositing) {
+      markNeedsCompositingBitsUpdate();
+    }
+    markNeedsCompositedLayerUpdate();
+  }
+
+  @override
+  OffsetLayer updateCompositedLayer({
+    required covariant OpacityLayer? oldLayer,
+  }) {
+    final OpacityLayer layer = oldLayer ?? OpacityLayer();
+    layer.alpha = _alpha;
+    return layer;
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (child == null) {
+      return;
+    }
+    super.paint(context, offset);
+  }
+
+  @override
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) {
+    if (child != null) {
+      visitor(child!);
+    }
+  }
+}
+
+class _CropPreview extends StatelessWidget {
+  const _CropPreview({
+    required this.size,
+    required this.editActionDetails,
+    required this.child,
+  });
+
+  final Size? size;
+  final EditActionDetails? editActionDetails;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    try {
+      final size = this.size!;
+      final details = editActionDetails!;
+      final angle = details.rotateRadians;
+      final needFlip = details.needFlip;
+
+      ui.Rect bounds(ui.Rect rect) =>
+          details.getImagePath(rect: rect).getBounds();
+
+      final contentScreenRect = bounds(details.screenDestinationRect!);
+      final cropScreenRect = details.screenCropRect!.shift(
+        -contentScreenRect.topLeft,
+      );
+      final contentRect = bounds(ui.Offset.zero & size);
+
+      final ratioX = contentRect.width / contentScreenRect.width;
+      final ratioY = contentRect.height / contentScreenRect.height;
+
+      final normalizedRatioX =
+          (cropScreenRect.width * ratioX).round() / cropScreenRect.width;
+      final normalizedRatioY =
+          (cropScreenRect.height * ratioY).round() / cropScreenRect.height;
+
+      final cropRect = ui.Rect.fromLTRB(
+        cropScreenRect.left * normalizedRatioX,
+        cropScreenRect.top * normalizedRatioY,
+        cropScreenRect.right * normalizedRatioX,
+        cropScreenRect.bottom * normalizedRatioY,
+      );
+
+      final scaleX = size.width / cropRect.width;
+      final scaleY = size.height / cropRect.height;
+      final scale = max(scaleX, scaleY);
+
+      final absCos = cos(angle).abs();
+      final absSin = sin(angle).abs();
+      final newSize = Size(
+        size.width * absCos + size.height * absSin,
+        size.height * absCos + size.width * absSin,
+      );
+      final correction = newSize.center(Offset.zero) - cropRect.topLeft;
+      final cropOffset = cropRect.size.center(Offset.zero);
+
+      final matrix =
+          Matrix4.identity()
+            ..translateByDouble(correction.dx, correction.dy, 0, 1)
+            ..rotateY(needFlip ? pi : 0)
+            ..rotateZ(angle)
+            ..scaleByDouble(scale, scale, 1, 1)
+            ..translateByDouble(-cropOffset.dx, -cropOffset.dy, 0, 1);
+
+      return FittedBox(
+        child: SizedBox.fromSize(
+          size: cropRect.size,
+          child: Transform(transform: matrix, child: child),
+        ),
+      );
+    } catch (_) {
+      return const SizedBox.shrink();
+    }
+  }
+}
 
 class ExtendedImageEditor extends StatefulWidget {
   ExtendedImageEditor({required this.extendedImageState, Key? key})
@@ -199,6 +413,18 @@ class ExtendedImageEditorState extends State<ExtendedImageEditor>
         }
       },
     );
+    final Widget image2 = ListenableBuilder(
+      listenable: _editorConfig!.controller!,
+      builder:
+          (context, _) => Padding(
+            padding: config.cropRectPadding,
+            child: _CropPreview(
+              size: _editorConfig!.controller!.size,
+              editActionDetails: _editorConfig!.controller!.editActionDetails,
+              child: widget.extendedImageState.child,
+            ),
+          ),
+    );
 
     Widget result = GestureDetector(
       onScaleStart: _handleScaleStart,
@@ -209,7 +435,8 @@ class ExtendedImageEditorState extends State<ExtendedImageEditor>
         child: Stack(
           clipBehavior: Clip.none,
           children: <Widget>[
-            Positioned.fill(child: image),
+            Positioned.fill(child: _Opacity(opacity: 0.0, child: image)),
+            Positioned.fill(child: image2),
             Positioned.fill(
               child: LayoutBuilder(
                 builder: (BuildContext context, BoxConstraints constraints) {
